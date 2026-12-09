@@ -1,14 +1,15 @@
 """User API endpoints."""
 
-from typing import Optional
-from fastapi import APIRouter, Depends, HTTPException, status, Query, Request
+
+from fastapi import APIRouter, Depends, HTTPException, Query, Request, status
 from sqlalchemy.orm import Session
-from app.db.session import get_db
-from app.schemas.user import UserCreate, UserUpdate, UserResponse, UserList
-from app.services.user import UserService
+
 from app.api.deps import get_current_active_user, require_permission
-from app.models.user import User
 from app.core.logging import get_logger
+from app.db.session import get_db
+from app.models.user import User
+from app.schemas.user import UserCreate, UserList, UserResponse, UserUpdate
+from app.services.user import UserService
 
 logger = get_logger(__name__)
 
@@ -20,13 +21,13 @@ def get_users(
     request: Request,
     skip: int = Query(0, ge=0, description="Number of records to skip"),
     limit: int = Query(100, ge=1, le=1000, description="Maximum number of records"),
-    search: Optional[str] = Query(None, description="Search term for email or name"),
+    search: str | None = Query(None, description="Search term for email or name"),
     current_user: User = Depends(get_current_active_user),
     db: Session = Depends(get_db),
 ):
     """
     Get list of users with pagination.
-    
+
     Args:
         request: FastAPI request
         skip: Number of records to skip
@@ -34,13 +35,13 @@ def get_users(
         search: Optional search term
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         Paginated list of users
     """
     user_service = UserService(db)
     tenant_id = getattr(request.state, "tenant_id", None)
-    
+
     if search:
         users = user_service.search_users(
             search_term=search,
@@ -50,9 +51,9 @@ def get_users(
         )
     else:
         users = user_service.get_users(skip=skip, limit=limit, tenant_id=tenant_id)
-    
+
     total = user_service.count_users(tenant_id=tenant_id)
-    
+
     # Convert users to response format
     user_responses = [
         UserResponse(
@@ -67,7 +68,7 @@ def get_users(
         )
         for user in users
     ]
-    
+
     return UserList(items=user_responses, total=total, skip=skip, limit=limit)
 
 
@@ -80,30 +81,30 @@ def get_user(
 ):
     """
     Get user by ID.
-    
+
     Args:
         user_id: User ID
         request: FastAPI request
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         User details
-        
+
     Raises:
         HTTPException: If user not found
     """
     user_service = UserService(db)
     tenant_id = getattr(request.state, "tenant_id", None)
-    
+
     user = user_service.get_user(user_id=user_id, tenant_id=tenant_id)
-    
+
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
-    
+
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -130,28 +131,28 @@ def create_user(
 ):
     """
     Create a new user.
-    
+
     Args:
         user_data: User creation data
         request: FastAPI request
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         Created user
-        
+
     Raises:
         HTTPException: If email already exists
     """
     user_service = UserService(db)
     tenant_id = getattr(request.state, "tenant_id", None)
-    
+
     if tenant_id is None:
         raise HTTPException(
             status_code=status.HTTP_400_BAD_REQUEST,
             detail="Tenant context required",
         )
-    
+
     try:
         user = user_service.create_user(
             email=user_data.email,
@@ -164,8 +165,8 @@ def create_user(
         raise HTTPException(
             status_code=status.HTTP_409_CONFLICT,
             detail=str(e),
-        )
-    
+        ) from e
+
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -193,23 +194,23 @@ def update_user(
 ):
     """
     Update user.
-    
+
     Args:
         user_id: User ID
         user_data: User update data
         request: FastAPI request
         current_user: Current authenticated user
         db: Database session
-        
+
     Returns:
         Updated user
-        
+
     Raises:
         HTTPException: If user not found
     """
     user_service = UserService(db)
     tenant_id = getattr(request.state, "tenant_id", None)
-    
+
     user = user_service.update_user(
         user_id=user_id,
         email=user_data.email,
@@ -219,13 +220,13 @@ def update_user(
         roles=user_data.roles,
         tenant_id=tenant_id,
     )
-    
+
     if user is None:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
-    
+
     return UserResponse(
         id=user.id,
         email=user.email,
@@ -251,25 +252,25 @@ def delete_user(
 ):
     """
     Delete user (soft delete).
-    
+
     Args:
         user_id: User ID
         request: FastAPI request
         current_user: Current authenticated user
         db: Database session
-        
+
     Raises:
         HTTPException: If user not found
     """
     user_service = UserService(db)
     tenant_id = getattr(request.state, "tenant_id", None)
-    
+
     result = user_service.delete_user(user_id=user_id, tenant_id=tenant_id)
-    
+
     if not result:
         raise HTTPException(
             status_code=status.HTTP_404_NOT_FOUND,
             detail="User not found",
         )
-    
+
     return None

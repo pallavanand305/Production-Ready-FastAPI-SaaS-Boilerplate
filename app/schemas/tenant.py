@@ -1,8 +1,9 @@
 """Tenant schemas."""
 
-from typing import Dict, Any, Optional
 from datetime import datetime
-from pydantic import BaseModel, Field, ConfigDict
+from typing import Any
+
+from pydantic import BaseModel, ConfigDict, Field
 
 
 class TenantBase(BaseModel):
@@ -15,15 +16,15 @@ class TenantBase(BaseModel):
 class TenantCreate(TenantBase):
     """Schema for creating a new tenant."""
 
-    settings: Dict[str, Any] = Field(default={}, description="Tenant-specific settings")
+    settings: dict[str, Any] = Field(default={}, description="Tenant-specific settings")
 
 
 class TenantUpdate(BaseModel):
     """Schema for updating a tenant."""
 
-    name: Optional[str] = Field(None, min_length=1, max_length=255, description="Tenant name")
-    slug: Optional[str] = Field(None, min_length=1, max_length=100, description="URL-friendly identifier")
-    settings: Optional[Dict[str, Any]] = Field(None, description="Tenant-specific settings")
+    name: str | None = Field(None, min_length=1, max_length=255, description="Tenant name")
+    slug: str | None = Field(None, min_length=1, max_length=100, description="URL-friendly identifier")
+    settings: dict[str, Any] | None = Field(None, description="Tenant-specific settings")
 
 
 class TenantResponse(TenantBase):
@@ -32,7 +33,7 @@ class TenantResponse(TenantBase):
     model_config = ConfigDict(from_attributes=True)
 
     id: int = Field(..., description="Tenant ID")
-    settings: Dict[str, Any] = Field(..., description="Tenant-specific settings")
+    settings: dict[str, Any] = Field(..., description="Tenant-specific settings")
     created_at: datetime = Field(..., description="Creation timestamp")
     updated_at: datetime = Field(..., description="Last update timestamp")
 

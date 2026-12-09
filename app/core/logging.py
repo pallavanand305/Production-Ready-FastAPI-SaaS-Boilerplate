@@ -1,10 +1,11 @@
 """Structured JSON logging configuration."""
 
-import logging
 import json
+import logging
 import sys
 from datetime import datetime
-from typing import Any, Dict, Optional
+from typing import Any
+
 from app.core.config import settings
 
 
@@ -26,7 +27,7 @@ class JSONFormatter(logging.Formatter):
 
     def format(self, record: logging.LogRecord) -> str:
         """Format log record as JSON."""
-        log_data: Dict[str, Any] = {
+        log_data: dict[str, Any] = {
             "timestamp": datetime.utcnow().isoformat() + "Z",
             "level": record.levelname,
             "message": record.getMessage(),

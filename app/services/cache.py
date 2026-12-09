@@ -1,9 +1,10 @@
 """Redis cache service with graceful degradation."""
 
 import json
-from typing import Optional, Any
-from datetime import timedelta
+from typing import Any
+
 import redis
+
 from app.core.config import settings
 from app.core.logging import get_logger
 
@@ -13,7 +14,7 @@ logger = get_logger(__name__)
 class CacheService:
     """
     Redis cache service with tenant namespacing and graceful degradation.
-    
+
     Features:
     - Cache-aside pattern
     - TTL management
@@ -47,7 +48,7 @@ class CacheService:
         """Check if Redis is available."""
         if not self._available or self.redis is None:
             return False
-        
+
         try:
             self.redis.ping()
             return True
@@ -55,14 +56,14 @@ class CacheService:
             self._available = False
             return False
 
-    def _make_key(self, key: str, tenant_id: Optional[int] = None) -> str:
+    def _make_key(self, key: str, tenant_id: int | None = None) -> str:
         """
         Generate namespaced cache key.
-        
+
         Args:
             key: Base cache key
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             Namespaced cache key
         """
@@ -70,28 +71,28 @@ class CacheService:
             return f"tenant:{tenant_id}:{key}"
         return f"global:{key}"
 
-    def get(self, key: str, tenant_id: Optional[int] = None) -> Optional[Any]:
+    def get(self, key: str, tenant_id: int | None = None) -> Any | None:
         """
         Get value from cache.
-        
+
         Args:
             key: Cache key
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             Cached value or None if not found or cache unavailable
         """
         if not self.is_available():
             return None
-        
+
         try:
             cache_key = self._make_key(key, tenant_id)
             value = self.redis.get(cache_key)
-            
+
             if value is None:
                 logger.debug(f"Cache miss: {cache_key}")
                 return None
-            
+
             logger.debug(f"Cache hit: {cache_key}")
             return json.loads(value)
         except Exception as e:
@@ -102,31 +103,31 @@ class CacheService:
         self,
         key: str,
         value: Any,
-        ttl: Optional[int] = None,
-        tenant_id: Optional[int] = None,
+        ttl: int | None = None,
+        tenant_id: int | None = None,
     ) -> bool:
         """
         Set value in cache with optional TTL.
-        
+
         Args:
             key: Cache key
             value: Value to cache (will be JSON serialized)
             ttl: Time to live in seconds (None for default TTL)
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             True if successful, False otherwise
         """
         if not self.is_available():
             return False
-        
+
         try:
             cache_key = self._make_key(key, tenant_id)
             serialized_value = json.dumps(value)
-            
+
             if ttl is None:
                 ttl = settings.CACHE_DEFAULT_TTL
-            
+
             self.redis.setex(cache_key, ttl, serialized_value)
             logger.debug(f"Cache set: {cache_key} (TTL: {ttl}s)")
             return True
@@ -134,20 +135,20 @@ class CacheService:
             logger.warning(f"Cache set error: {str(e)}")
             return False
 
-    def delete(self, key: str, tenant_id: Optional[int] = None) -> bool:
+    def delete(self, key: str, tenant_id: int | None = None) -> bool:
         """
         Delete key from cache.
-        
+
         Args:
             key: Cache key
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             True if deleted, False otherwise
         """
         if not self.is_available():
             return False
-        
+
         try:
             cache_key = self._make_key(key, tenant_id)
             result = self.redis.delete(cache_key)
@@ -157,27 +158,27 @@ class CacheService:
             logger.warning(f"Cache delete error: {str(e)}")
             return False
 
-    def delete_pattern(self, pattern: str, tenant_id: Optional[int] = None) -> int:
+    def delete_pattern(self, pattern: str, tenant_id: int | None = None) -> int:
         """
         Delete all keys matching pattern.
-        
+
         Args:
             pattern: Pattern to match (e.g., "user:*")
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             Number of keys deleted
         """
         if not self.is_available():
             return 0
-        
+
         try:
             cache_pattern = self._make_key(pattern, tenant_id)
             keys = self.redis.keys(cache_pattern)
-            
+
             if not keys:
                 return 0
-            
+
             deleted = self.redis.delete(*keys)
             logger.debug(f"Cache delete pattern: {cache_pattern} ({deleted} keys)")
             return deleted
@@ -185,20 +186,20 @@ class CacheService:
             logger.warning(f"Cache delete pattern error: {str(e)}")
             return 0
 
-    def exists(self, key: str, tenant_id: Optional[int] = None) -> bool:
+    def exists(self, key: str, tenant_id: int | None = None) -> bool:
         """
         Check if key exists in cache.
-        
+
         Args:
             key: Cache key
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             True if key exists, False otherwise
         """
         if not self.is_available():
             return False
-        
+
         try:
             cache_key = self._make_key(key, tenant_id)
             return self.redis.exists(cache_key) > 0
@@ -210,22 +211,22 @@ class CacheService:
         self,
         key: str,
         amount: int = 1,
-        tenant_id: Optional[int] = None,
-    ) -> Optional[int]:
+        tenant_id: int | None = None,
+    ) -> int | None:
         """
         Increment a counter in cache.
-        
+
         Args:
             key: Cache key
             amount: Amount to increment by
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             New value after increment or None if failed
         """
         if not self.is_available():
             return None
-        
+
         try:
             cache_key = self._make_key(key, tenant_id)
             return self.redis.incrby(cache_key, amount)
@@ -233,21 +234,21 @@ class CacheService:
             logger.warning(f"Cache increment error: {str(e)}")
             return None
 
-    def expire(self, key: str, ttl: int, tenant_id: Optional[int] = None) -> bool:
+    def expire(self, key: str, ttl: int, tenant_id: int | None = None) -> bool:
         """
         Set expiration time for a key.
-        
+
         Args:
             key: Cache key
             ttl: Time to live in seconds
             tenant_id: Optional tenant ID for namespacing
-            
+
         Returns:
             True if successful, False otherwise
         """
         if not self.is_available():
             return False
-        
+
         try:
             cache_key = self._make_key(key, tenant_id)
             return self.redis.expire(cache_key, ttl)
@@ -258,10 +259,10 @@ class CacheService:
     def flush_tenant(self, tenant_id: int) -> int:
         """
         Flush all cache entries for a specific tenant.
-        
+
         Args:
             tenant_id: Tenant ID
-            
+
         Returns:
             Number of keys deleted
         """
@@ -270,13 +271,13 @@ class CacheService:
     def flush_all(self) -> bool:
         """
         Flush entire cache (use with caution).
-        
+
         Returns:
             True if successful, False otherwise
         """
         if not self.is_available():
             return False
-        
+
         try:
             self.redis.flushdb()
             logger.warning("Cache flushed (all keys deleted)")

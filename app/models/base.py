@@ -2,7 +2,8 @@
 
 from datetime import datetime
 from typing import Any
-from sqlalchemy import Column, Integer, DateTime, Boolean
+
+from sqlalchemy import Boolean, Column, DateTime, Integer
 from sqlalchemy.orm import DeclarativeBase, declared_attr
 from sqlalchemy.sql import func
 
@@ -16,7 +17,7 @@ class Base(DeclarativeBase):
 class BaseModel(Base):
     """
     Abstract base model with common fields.
-    
+
     Provides:
     - id: Primary key
     - created_at: Timestamp when record was created

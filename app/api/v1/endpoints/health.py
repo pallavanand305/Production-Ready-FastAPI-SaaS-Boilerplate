@@ -2,9 +2,10 @@
 
 from fastapi import APIRouter, Depends, status
 from sqlalchemy.orm import Session
+
+from app.core.logging import get_logger
 from app.db.session import get_db
 from app.services.cache import cache_service
-from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -15,7 +16,7 @@ router = APIRouter()
 def health_check():
     """
     Basic health check endpoint.
-    
+
     Returns:
         Health status
     """
@@ -26,14 +27,14 @@ def health_check():
 def readiness_check(db: Session = Depends(get_db)):
     """
     Readiness probe - checks if application is ready to serve requests.
-    
+
     Checks:
     - Database connectivity
     - Redis connectivity
-    
+
     Args:
         db: Database session
-        
+
     Returns:
         Readiness status with dependency checks
     """
@@ -41,25 +42,24 @@ def readiness_check(db: Session = Depends(get_db)):
         "database": False,
         "cache": False,
     }
-    
+
     # Check database connectivity
     try:
         db.execute("SELECT 1")
         checks["database"] = True
     except Exception as e:
         logger.error(f"Database health check failed: {str(e)}")
-    
+
     # Check Redis connectivity
     try:
         if cache_service.is_available():
             checks["cache"] = True
     except Exception as e:
         logger.error(f"Cache health check failed: {str(e)}")
-    
+
     # Determine overall status
     all_healthy = all(checks.values())
-    status_code = status.HTTP_200_OK if all_healthy else status.HTTP_503_SERVICE_UNAVAILABLE
-    
+
     return {
         "status": "ready" if all_healthy else "not_ready",
         "checks": checks,
@@ -70,7 +70,7 @@ def readiness_check(db: Session = Depends(get_db)):
 def liveness_check():
     """
     Liveness probe - checks if application is running.
-    
+
     Returns:
         Liveness status
     """

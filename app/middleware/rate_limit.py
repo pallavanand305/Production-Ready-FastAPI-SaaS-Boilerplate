@@ -1,12 +1,14 @@
 """Rate limiting middleware using token bucket algorithm."""
 
+from collections.abc import Callable
 from datetime import datetime
-from typing import Callable, Optional
-from fastapi import Request, Response, HTTPException, status
+
+from fastapi import HTTPException, Request, Response, status
 from starlette.middleware.base import BaseHTTPMiddleware
-from app.services.cache import cache_service
+
 from app.core.config import settings
 from app.core.logging import get_logger
+from app.services.cache import cache_service
 
 logger = get_logger(__name__)
 
@@ -14,7 +16,7 @@ logger = get_logger(__name__)
 class RateLimitMiddleware(BaseHTTPMiddleware):
     """
     Rate limiting middleware using token bucket algorithm with Redis.
-    
+
     Features:
     - Per-user rate limiting (based on JWT subject)
     - Per-IP rate limiting for unauthenticated requests
@@ -23,10 +25,10 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
     - Returns 429 with Retry-After header when exceeded
     """
 
-    def __init__(self, app, requests: int = None, window: int = None):
+    def __init__(self, app, requests: int | None = None, window: int | None = None):
         """
         Initialize rate limiter.
-        
+
         Args:
             app: FastAPI application
             requests: Number of requests allowed per window
@@ -41,11 +43,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
         # Skip rate limiting for health check endpoints
         if request.url.path.startswith("/health"):
             return await call_next(request)
-        
+
         # Determine rate limit key (user_id or IP)
         user_id = getattr(request.state, "user_id", None)
         tenant_id = getattr(request.state, "tenant_id", None)
-        
+
         if user_id:
             rate_limit_key = f"rate_limit:user:{user_id}"
             # Check if user has premium tier (higher rate limit)
@@ -55,11 +57,11 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             client_ip = request.client.host if request.client else "unknown"
             rate_limit_key = f"rate_limit:ip:{client_ip}"
             limit = self.requests
-        
+
         # Check rate limit
         if not await self._check_rate_limit(rate_limit_key, limit):
             logger.warning(
-                f"Rate limit exceeded",
+                "Rate limit exceeded",
                 extra={
                     "rate_limit_key": rate_limit_key,
                     "user_id": user_id,
@@ -72,18 +74,18 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
                 detail="Rate limit exceeded",
                 headers={"Retry-After": str(self.window)},
             )
-        
+
         response = await call_next(request)
         return response
 
     async def _check_rate_limit(self, key: str, limit: int) -> bool:
         """
         Check if request is within rate limit using token bucket algorithm.
-        
+
         Args:
             key: Rate limit key
             limit: Maximum number of requests allowed
-            
+
         Returns:
             True if within limit, False otherwise
         """
@@ -91,59 +93,59 @@ class RateLimitMiddleware(BaseHTTPMiddleware):
             # If Redis is unavailable, allow request (fail open)
             logger.warning("Rate limiting disabled: Redis unavailable")
             return True
-        
+
         try:
             now = datetime.utcnow().timestamp()
             window_start = now - self.window
-            
+
             # Use Redis sorted set for sliding window
             # Remove old entries
             cache_service.redis.zremrangebyscore(key, 0, window_start)
-            
+
             # Count requests in current window
             request_count = cache_service.redis.zcard(key)
-            
+
             if request_count >= limit:
                 return False
-            
+
             # Add current request
             cache_service.redis.zadd(key, {str(now): now})
             cache_service.redis.expire(key, self.window)
-            
+
             return True
         except Exception as e:
             logger.error(f"Rate limit check error: {str(e)}")
             # Fail open if error occurs
             return True
 
-    def _get_user_rate_limit(self, tenant_id: Optional[int]) -> int:
+    def _get_user_rate_limit(self, tenant_id: int | None) -> int:
         """
         Get rate limit for user based on tenant tier.
-        
+
         Args:
             tenant_id: Tenant ID
-            
+
         Returns:
             Rate limit for user
         """
         if tenant_id is None:
             return self.requests
-        
+
         # Check if tenant has premium tier
         # This would typically check tenant settings from database
         # For now, use default premium limit from settings
         try:
-            from app.repositories.tenant import TenantRepository
             from app.db.session import SessionLocal
-            
+            from app.repositories.tenant import TenantRepository
+
             db = SessionLocal()
             tenant_repo = TenantRepository(db)
             tier = tenant_repo.get_setting(tenant_id, "tier", "standard")
             db.close()
-            
+
             if tier == "premium":
                 return settings.RATE_LIMIT_PREMIUM_REQUESTS
         except Exception as e:
             logger.warning(f"Error getting tenant tier: {str(e)}")
-        
+
         return self.requests

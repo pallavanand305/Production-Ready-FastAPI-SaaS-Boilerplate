@@ -1,9 +1,12 @@
 """Database session management with SQLAlchemy."""
 
-from typing import Generator
+from collections.abc import Generator
+from typing import Any
+
 from sqlalchemy import create_engine, event
-from sqlalchemy.orm import sessionmaker, Session
+from sqlalchemy.orm import Session, sessionmaker
 from sqlalchemy.pool import Pool
+
 from app.core.config import settings
 from app.core.logging import get_logger
 
@@ -22,13 +25,13 @@ engine = create_engine(
 
 # Event listener to log connection pool statistics
 @event.listens_for(Pool, "connect")
-def receive_connect(dbapi_conn: any, connection_record: any) -> None:
+def receive_connect(dbapi_conn: Any, connection_record: Any) -> None:
     """Log database connection events."""
     logger.debug("Database connection established")
 
 
 @event.listens_for(Pool, "checkout")
-def receive_checkout(dbapi_conn: any, connection_record: any, connection_proxy: any) -> None:
+def receive_checkout(dbapi_conn: Any, connection_record: Any, connection_proxy: Any) -> None:
     """Log connection checkout from pool."""
     logger.debug("Connection checked out from pool")
 
@@ -45,10 +48,10 @@ SessionLocal = sessionmaker(
 def get_db() -> Generator[Session, None, None]:
     """
     Dependency for database sessions.
-    
+
     Yields:
         Session: SQLAlchemy database session
-        
+
     Example:
         @app.get("/users")
         def get_users(db: Session = Depends(get_db)):

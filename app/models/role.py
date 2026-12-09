@@ -1,8 +1,9 @@
 """Role and Permission models for RBAC (Role-Based Access Control)."""
 
-from sqlalchemy import Column, String, ForeignKey, Integer, Table
+from sqlalchemy import Column, ForeignKey, Integer, String, Table
 from sqlalchemy.orm import relationship
-from app.models.base import BaseModel, Base
+
+from app.models.base import Base, BaseModel
 
 # Many-to-many relationship table for roles and permissions
 role_permissions = Table(
@@ -21,7 +22,7 @@ role_permissions = Table(
 class Role(BaseModel):
     """
     Role model for RBAC.
-    
+
     Attributes:
         name: Unique role name (e.g., 'admin', 'user', 'guest')
         description: Human-readable description of the role
@@ -29,7 +30,7 @@ class Role(BaseModel):
         permissions: Many-to-many relationship to Permission model
     """
 
-    __tablename__ = "roles"
+    __tablename__ = "roles"  # type: ignore[assignment]
 
     name = Column(
         String(50),
@@ -73,14 +74,14 @@ class Role(BaseModel):
 class Permission(BaseModel):
     """
     Permission model for fine-grained access control.
-    
+
     Attributes:
         resource: Resource name (e.g., 'users', 'tenants', 'tasks')
         action: Action name (e.g., 'read', 'write', 'delete', 'admin')
         roles: Many-to-many relationship to Role model
     """
 
-    __tablename__ = "permissions"
+    __tablename__ = "permissions"  # type: ignore[assignment]
 
     resource = Column(
         String(100),

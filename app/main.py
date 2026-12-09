@@ -2,15 +2,20 @@
 
 from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
+
+from app.api.error_handlers import register_exception_handlers
+from app.api.v1.api import api_router
 from app.core.config import settings
 from app.core.logging import get_logger, setup_logging
-from app.api.v1.api import api_router
-from app.api.error_handlers import register_exception_handlers
-from app.middleware.logging import RequestLoggingMiddleware
-from app.middleware.tenant import TenantContextMiddleware
-from app.middleware.rate_limit import RateLimitMiddleware
-from app.middleware.security import SecurityHeadersMiddleware, RequestSizeLimitMiddleware, HTTPSRedirectMiddleware
 from app.db.session import init_db
+from app.middleware.logging import RequestLoggingMiddleware
+from app.middleware.rate_limit import RateLimitMiddleware
+from app.middleware.security import (
+    HTTPSRedirectMiddleware,
+    RequestSizeLimitMiddleware,
+    SecurityHeadersMiddleware,
+)
+from app.middleware.tenant import TenantContextMiddleware
 
 # Initialize logging
 setup_logging()
@@ -56,7 +61,7 @@ async def startup_event():
     logger.info(f"Starting {settings.PROJECT_NAME} v{settings.VERSION}")
     logger.info(f"Environment: {settings.ENVIRONMENT}")
     logger.info(f"Debug mode: {settings.DEBUG}")
-    
+
     # Initialize database connection
     try:
         init_db()
@@ -91,7 +96,7 @@ def root():
 
 if __name__ == "__main__":
     import uvicorn
-    
+
     uvicorn.run(
         "app.main:app",
         host="0.0.0.0",

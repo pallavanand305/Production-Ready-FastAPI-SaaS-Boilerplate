@@ -1,13 +1,14 @@
 """User service with business logic."""
 
-from typing import List, Optional
+from typing import Any
+
 from sqlalchemy.orm import Session
+
+from app.core.decorators import cache_invalidate, cached
+from app.core.logging import get_logger
+from app.core.security import hash_password
 from app.models.user import User
 from app.repositories.user import UserRepository
-from app.core.security import hash_password
-from app.services.cache import cache_service
-from app.core.decorators import cached, cache_invalidate
-from app.core.logging import get_logger
 
 logger = get_logger(__name__)
 
@@ -21,14 +22,14 @@ class UserService:
         self.user_repo = UserRepository(db)
 
     @cached(ttl=300, key_prefix="user", tenant_aware=True)
-    def get_user(self, user_id: int, tenant_id: Optional[int] = None) -> Optional[User]:
+    def get_user(self, user_id: int, tenant_id: int | None = None) -> User | None:
         """
         Get user by ID with caching.
-        
+
         Args:
             user_id: User ID
             tenant_id: Optional tenant ID for filtering
-            
+
         Returns:
             User instance or None
         """
@@ -39,16 +40,16 @@ class UserService:
         self,
         skip: int = 0,
         limit: int = 100,
-        tenant_id: Optional[int] = None,
-    ) -> List[User]:
+        tenant_id: int | None = None,
+    ) -> list[User]:
         """
         Get users with pagination and caching.
-        
+
         Args:
             skip: Number of records to skip
             limit: Maximum number of records
             tenant_id: Optional tenant ID for filtering
-            
+
         Returns:
             List of users
         """
@@ -57,19 +58,19 @@ class UserService:
     def search_users(
         self,
         search_term: str,
-        tenant_id: Optional[int] = None,
+        tenant_id: int | None = None,
         skip: int = 0,
         limit: int = 100,
-    ) -> List[User]:
+    ) -> list[User]:
         """
         Search users by email or name.
-        
+
         Args:
             search_term: Search term
             tenant_id: Optional tenant ID for filtering
             skip: Number of records to skip
             limit: Maximum number of records
-            
+
         Returns:
             List of matching users
         """
@@ -87,24 +88,24 @@ class UserService:
         password: str,
         full_name: str,
         tenant_id: int,
-        roles: Optional[List[str]] = None,
+        roles: list[str] | None = None,
     ) -> User:
         """
         Create a new user.
-        
+
         Args:
             email: User email
             password: Plain text password
             full_name: User's full name
             tenant_id: Tenant ID
             roles: Optional list of role names
-            
+
         Returns:
             Created user
         """
         # Hash password
         hashed_password = hash_password(password)
-        
+
         # Create user
         user_data = {
             "email": email,
@@ -112,9 +113,9 @@ class UserService:
             "full_name": full_name,
             "is_active": True,
         }
-        
+
         user = self.user_repo.create(user_data, tenant_id=tenant_id)
-        
+
         # Assign roles
         if roles:
             from app.models.role import Role
@@ -124,7 +125,7 @@ class UserService:
                     user.roles.append(role)
             self.db.commit()
             self.db.refresh(user)
-        
+
         logger.info(f"User created: {email}", extra={"user_id": user.id, "tenant_id": tenant_id})
         return user
 
@@ -132,16 +133,16 @@ class UserService:
     def update_user(
         self,
         user_id: int,
-        email: Optional[str] = None,
-        password: Optional[str] = None,
-        full_name: Optional[str] = None,
-        is_active: Optional[bool] = None,
-        roles: Optional[List[str]] = None,
-        tenant_id: Optional[int] = None,
-    ) -> Optional[User]:
+        email: str | None = None,
+        password: str | None = None,
+        full_name: str | None = None,
+        is_active: bool | None = None,
+        roles: list[str] | None = None,
+        tenant_id: int | None = None,
+    ) -> User | None:
         """
         Update user.
-        
+
         Args:
             user_id: User ID
             email: Optional new email
@@ -150,12 +151,12 @@ class UserService:
             is_active: Optional new active status
             roles: Optional new roles
             tenant_id: Optional tenant ID for filtering
-            
+
         Returns:
             Updated user or None
         """
-        update_data = {}
-        
+        update_data: dict[str, Any] = {}
+
         if email is not None:
             update_data["email"] = email
         if password is not None:
@@ -164,9 +165,9 @@ class UserService:
             update_data["full_name"] = full_name
         if is_active is not None:
             update_data["is_active"] = is_active
-        
+
         user = self.user_repo.update(id=user_id, obj_in=update_data, tenant_id=tenant_id)
-        
+
         if user and roles is not None:
             # Update roles
             user.roles.clear()
@@ -177,36 +178,36 @@ class UserService:
                     user.roles.append(role)
             self.db.commit()
             self.db.refresh(user)
-        
+
         if user:
             logger.info(f"User updated: {user.email}", extra={"user_id": user_id, "tenant_id": tenant_id})
-        
+
         return user
 
     @cache_invalidate(key_pattern="user:*", tenant_aware=True)
-    def delete_user(self, user_id: int, tenant_id: Optional[int] = None) -> bool:
+    def delete_user(self, user_id: int, tenant_id: int | None = None) -> bool:
         """
         Soft delete user.
-        
+
         Args:
             user_id: User ID
             tenant_id: Optional tenant ID for filtering
-            
+
         Returns:
             True if deleted, False otherwise
         """
         result = self.user_repo.delete(id=user_id, tenant_id=tenant_id)
         if result:
-            logger.info(f"User deleted", extra={"user_id": user_id, "tenant_id": tenant_id})
+            logger.info("User deleted", extra={"user_id": user_id, "tenant_id": tenant_id})
         return result
 
-    def count_users(self, tenant_id: Optional[int] = None) -> int:
+    def count_users(self, tenant_id: int | None = None) -> int:
         """
         Count users.
-        
+
         Args:
             tenant_id: Optional tenant ID for filtering
-            
+
         Returns:
             Number of users
         """

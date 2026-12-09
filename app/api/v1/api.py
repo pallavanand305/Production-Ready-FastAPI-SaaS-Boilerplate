@@ -1,7 +1,8 @@
 """API v1 router aggregation."""
 
 from fastapi import APIRouter
-from app.api.v1.endpoints import auth, health, users, tenants, tasks
+
+from app.api.v1.endpoints import auth, health, tasks, tenants, users
 
 api_router = APIRouter()
 

@@ -1,14 +1,15 @@
 """Tenant model for multi-tenant architecture."""
 
-from sqlalchemy import Column, String, JSON
+from sqlalchemy import JSON, Column, String
 from sqlalchemy.orm import relationship
+
 from app.models.base import BaseModel
 
 
 class Tenant(BaseModel):
     """
     Tenant model representing an isolated customer organization.
-    
+
     Attributes:
         name: Display name of the tenant
         slug: URL-friendly unique identifier
@@ -16,7 +17,7 @@ class Tenant(BaseModel):
         users: Relationship to User model
     """
 
-    __tablename__ = "tenants"
+    __tablename__ = "tenants"  # type: ignore[assignment]
 
     name = Column(
         String(255),

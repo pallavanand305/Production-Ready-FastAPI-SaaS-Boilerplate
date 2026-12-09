@@ -1,9 +1,11 @@
 """User model with authentication and RBAC support."""
 
 from datetime import datetime
-from sqlalchemy import Column, String, ForeignKey, Integer, Boolean, DateTime, Table
+
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String, Table
 from sqlalchemy.orm import relationship
-from app.models.base import BaseModel, Base
+
+from app.models.base import Base, BaseModel
 
 # Many-to-many relationship table for users and roles
 user_roles = Table(
@@ -17,7 +19,7 @@ user_roles = Table(
 class User(BaseModel):
     """
     User model with authentication and multi-tenant support.
-    
+
     Attributes:
         email: Unique email address for authentication
         hashed_password: Bcrypt hashed password
@@ -31,7 +33,7 @@ class User(BaseModel):
         refresh_tokens: Relationship to RefreshToken model
     """
 
-    __tablename__ = "users"
+    __tablename__ = "users"  # type: ignore[assignment]
 
     email = Column(
         String(255),

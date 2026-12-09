@@ -1,6 +1,6 @@
 """Application configuration management."""
 
-from typing import List, Optional
+
 from pydantic import field_validator
 from pydantic_settings import BaseSettings, SettingsConfigDict
 
@@ -49,14 +49,14 @@ class Settings(BaseSettings):
     RATE_LIMIT_PREMIUM_REQUESTS: int = 1000
 
     # CORS
-    CORS_ORIGINS: List[str] = ["http://localhost:3000", "http://localhost:8000"]
+    CORS_ORIGINS: list[str] = ["http://localhost:3000", "http://localhost:8000"]
 
     # Logging
     LOG_LEVEL: str = "INFO"
 
     # AWS (optional for production)
-    AWS_REGION: Optional[str] = None
-    AWS_SECRETS_MANAGER_SECRET_NAME: Optional[str] = None
+    AWS_REGION: str | None = None
+    AWS_SECRETS_MANAGER_SECRET_NAME: str | None = None
 
     # Request Size Limit (in bytes)
     MAX_REQUEST_SIZE: int = 10485760  # 10MB
@@ -67,7 +67,7 @@ class Settings(BaseSettings):
 
     @field_validator("CORS_ORIGINS", mode="before")
     @classmethod
-    def parse_cors_origins(cls, v: str | List[str]) -> List[str]:
+    def parse_cors_origins(cls, v: str | list[str]) -> list[str]:
         """Parse CORS origins from string or list."""
         if isinstance(v, str):
             return [origin.strip() for origin in v.split(",")]

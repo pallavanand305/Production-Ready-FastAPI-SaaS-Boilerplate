@@ -1,14 +1,15 @@
 """RefreshToken model for JWT token rotation."""
 
-from sqlalchemy import Column, String, ForeignKey, Integer, DateTime, Boolean
+from sqlalchemy import Boolean, Column, DateTime, ForeignKey, Integer, String
 from sqlalchemy.orm import relationship
+
 from app.models.base import BaseModel
 
 
 class RefreshToken(BaseModel):
     """
     RefreshToken model for storing and managing refresh tokens.
-    
+
     Attributes:
         token_id: Unique token identifier (JWT jti claim)
         user_id: Foreign key to user who owns the token
@@ -17,7 +18,7 @@ class RefreshToken(BaseModel):
         user: Relationship to User model
     """
 
-    __tablename__ = "refresh_tokens"
+    __tablename__ = "refresh_tokens"  # type: ignore[assignment]
 
     token_id = Column(
         String(255),
