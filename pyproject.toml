@@ -5,6 +5,7 @@ description = "Production-ready FastAPI SaaS boilerplate with multi-tenant archi
 authors = ["Your Name <your.email@example.com>"]
 readme = "README.md"
 license = "MIT"
+package-mode = false
 
 [tool.poetry.dependencies]
 python = "^3.11"
